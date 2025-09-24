@@ -1,8 +1,8 @@
-# app.py -- Harry Potter chatbot (fixed widget keys)
+# app.py -- Harry Potter Chatbot
 import streamlit as st
 from datetime import datetime, timezone
 
-# Optional OpenAI client
+# Optional: import OpenAI if available
 try:
     from openai import OpenAI
     OPENAI_SDK_AVAILABLE = True
@@ -12,16 +12,16 @@ except Exception:
 st.set_page_config(page_title="Harry Potter Chatbot", layout="centered")
 st.title("🧙‍♂️ Harry Potter Chatbot")
 
-# Sidebar: API key (unique key provided)
+# Sidebar: API key (with unique key)
 st.sidebar.header("Settings")
 api_key = st.sidebar.text_input(
-    "OpenAI API key (optional)",
+    label="OpenAI API key (optional)",
     type="password",
     help="Paste your OpenAI API key here only if you want the assistant to call the API.",
-    key="sidebar_api_key"  # << unique key
+    key="sidebar_api_key"
 )
 
-# Session state initialization
+# Initialise session state
 if "messages" not in st.session_state:
     st.session_state["messages"] = [
         {
@@ -38,12 +38,12 @@ if "messages" not in st.session_state:
 if "clear_input" not in st.session_state:
     st.session_state["clear_input"] = False
 
-# If flagged, clear input before rendering widget (safe clearing)
+# Clear input flag logic
 if st.session_state["clear_input"]:
     st.session_state["user_message"] = ""
     st.session_state["clear_input"] = False
 
-# Helper to append messages
+# Helper: add message
 def add_message(role: str, content: str):
     st.session_state["messages"].append({
         "role": role,
@@ -51,7 +51,7 @@ def add_message(role: str, content: str):
         "time": datetime.now(timezone.utc).isoformat()
     })
 
-# Wrapper for OpenAI Responses API (if available)
+# OpenAI call wrapper
 def call_openai_responses(api_key_value: str, messages):
     client = OpenAI(api_key=api_key_value)
     system_text = next((m["content"] for m in messages if m["role"] == "system"), "")
@@ -71,11 +71,9 @@ def call_openai_responses(api_key_value: str, messages):
         max_output_tokens=400
     )
 
-    # try to extract output_text
     try:
         return resp.output_text
     except Exception:
-        # fallback parsing of resp.output if needed
         pieces = []
         for block in getattr(resp, "output", []) or []:
             if isinstance(block, dict) and "content" in block:
@@ -86,7 +84,7 @@ def call_openai_responses(api_key_value: str, messages):
             return "\n".join(pieces)
         raise RuntimeError("No textual response returned by OpenAI.")
 
-# Conversation display
+# Show conversation
 st.subheader("Conversation with Harry")
 for msg in st.session_state["messages"]:
     if msg["role"] == "system":
@@ -96,19 +94,18 @@ for msg in st.session_state["messages"]:
     else:
         st.markdown(f"**Harry:** {msg['content']}")
 
-# Controls
+# Input and send button
 col_left, col_right = st.columns([4, 1])
 with col_left:
-    # main text_input has a unique key
     user_message = st.text_input(
-        "Type your message here",
-        key="user_message",  # << unique key
-        placeholder="Say hello to Harry..."
+        label="Type your message here",
+        key="user_message",
+        placeholder="Say hello to Harry...",
     )
 with col_right:
-    send = st.button("Send", key="send_button")  # explicit key for button (optional)
+    send = st.button("Send", key="send_button")
 
-# Clear chat button (unique key not required for button but OK)
+# Clear chat button
 if st.button("Clear chat", key="clear_chat_button"):
     st.session_state["messages"] = [
         {
@@ -134,14 +131,11 @@ if send and user_message and user_message.strip():
         except Exception as e:
             reply = f"(Error calling OpenAI: {e})"
     else:
-        # local playful fallback staying "in character" in a lightweight way
         reply = (
             f"(Local Harry) Blimey — I can't use proper magic without my connections, "
             f"but if I were to say something: '{user_message}'."
         )
 
     add_message("assistant", reply)
-
-    # Request clearing of input on next run (do not modify widget-owned key now)
     st.session_state["clear_input"] = True
     st.rerun()
